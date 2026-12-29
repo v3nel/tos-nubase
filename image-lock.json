@@ -1,0 +1,75 @@
+{
+  "app_id": "nubase",
+  "version": "0.1.4",
+  "license": "Apache-2.0",
+  "repository": "ottermind/nubase",
+  "tag": "v0.1.4",
+  "index_digest": "sha256:0a69fe49581627edae8f5930406d53dc2c42e4ade82df0eaf747f8530efbcf46",
+  "resolved_on": "2026-12-28",
+  "registry": "https://registry-1.docker.io/v2/ottermind/nubase/manifests/v0.1.4",
+  "user": "999:999",
+  "ui": true,
+  "host_ports": [
+    19998
+  ],
+  "support_url": "https://github.com/OtterMind/Nubase/issues",
+  "help_url": "https://v3nel.github.io/tos-nubase/",
+  "platforms": {
+    "x86_64": {
+      "oci_architecture": "amd64",
+      "manifest_digest": "sha256:1c129dcbb1d44957b6f719a095638ebe40aa5941e4cfcc0daf7d3503b1dc32be"
+    },
+    "aarch64": {
+      "oci_architecture": "arm64",
+      "manifest_digest": "sha256:fb361bdc73bfecc7e5c69f6f15ca7c87c199119df0ecd4fe65495d712faa2cd1"
+    }
+  },
+  "image_config": {
+    "User": null,
+    "ExposedPorts": {
+      "5432/tcp": {},
+      "9999/tcp": {}
+    },
+    "Volumes": {
+      "/data": {},
+      "/var/lib/postgresql/data": {}
+    },
+    "Env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/15/bin",
+      "GOSU_VERSION=1.19",
+      "LANG=en_US.utf8",
+      "PG_MAJOR=15",
+      "PG_VERSION=15.18-1.pgdg12+1",
+      "PGDATA=/data/postgres",
+      "DEBIAN_FRONTEND=noninteractive",
+      "POSTGRES_HOST=127.0.0.1",
+      "POSTGRES_PORT=5432",
+      "POSTGRES_DB=postgrest_metadata",
+      "POSTGRES_USER=postgres",
+      "POSTGRES_PASSWORD=postgres",
+      "REDIS_HOST=127.0.0.1",
+      "REDIS_PORT=6379",
+      "NUBASE_CACHE_TYPE=caffeine",
+      "SERVER_PORT=9999",
+      "NUBASE_PLATFORM_EMAIL_VERIFICATION_ENABLED=false"
+    ],
+    "Entrypoint": [
+      "dumb-init",
+      "--",
+      "nubase-entrypoint"
+    ],
+    "Cmd": null,
+    "WorkingDir": "/opt/nubase",
+    "Healthcheck": {
+      "Test": [
+        "CMD-SHELL",
+        "nc -z 127.0.0.1 9999 && curl -fsS -o /dev/null http://127.0.0.1:9999/studio/ || exit 1"
+      ],
+      "Interval": 30000000000,
+      "Timeout": 5000000000,
+      "StartPeriod": 90000000000,
+      "Retries": 5
+    }
+  },
+  "notes": "Each package pins the per-architecture manifest digest (tag@sha256). index_digest is the multi-arch list. No TZ is set."
+}

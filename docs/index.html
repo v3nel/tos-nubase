@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nubase for TerraMaster TOS 7 — help and privacy policy</title>
+<style>
+body{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:860px;margin:0 auto;padding:24px;line-height:1.55;color:#1f2937;background:#fff}
+h1{font-size:1.8em;margin-bottom:.2em}h2{margin-top:1.8em;border-bottom:1px solid #e5e7eb;padding-bottom:.2em}
+code,pre{background:#f3f4f6;border-radius:4px;padding:2px 5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+nav a{margin-right:14px}.muted{color:#6b7280;font-size:.9em}
+</style>
+</head>
+<body>
+<h1>Nubase for TerraMaster TOS 7</h1>
+<p class="muted">Package 0.1.4 (upstream 0.1.4) · publisher Venel · license of the application: Apache-2.0</p>
+<nav><a href="#usage">How to use</a><a href="#details">Technical details</a><a href="#privacy">Privacy policy</a><a href="#support">Support</a></nav>
+<p>Nubase is an open-source, self-hosted AI-native backend platform bundling PostgreSQL 15 with pgvector, Redis, a REST/Auth/Storage/Functions API, durable AI memory, MCP server tools, and the Studio web dashboard in one container.</p>
+<h2>Features</h2>
+<ul>
+<li>All-in-one self-hosted backend: PostgreSQL 15 with pgvector, Redis, Java 17 API, and Studio web UI on port 19998</li>
+<li>Isolated per-project databases with PostgREST-compatible /rest/v1 API and Row Level Security</li>
+<li>Built-in Auth (signup, login, MFA/TOTP, JWTs), Storage configuration, Assets, Functions, Cron, and AI Memory APIs</li>
+<li>MCP server endpoint (/mcp) for AI coding agents</li>
+<li>PostgreSQL and Redis bound strictly to 127.0.0.1 inside the container (port 5432 not exposed on the host)</li>
+</ul>
+<h2 id="usage">How to use</h2>
+<ol>
+<li>Install DockerEngine from the TOS App Center if it is not installed yet, then install Nubase.</li>
+<li>Open the app from the TOS desktop or go to <code>http://&lt;NAS-IP&gt;:19998/studio/</code>.</li>
+<li>Wait for PostgreSQL, Redis, and the Nubase backend to initialize on first start (usually 30–90 seconds), then open <code>http://&lt;NAS-IP&gt;:19998/studio/</code>.</li>
+<li>Create your Studio account directly (email verification is disabled by default because no SMTP server is included), then create a project and click <strong>Provision</strong> to initialize its database.</li>
+<li>Back up the entire <code>DockerAppData/nubase/data</code> directory, especially <code>data/secrets/</code>, so generated encryption keys and database credentials remain intact.</li>
+<li>PostgreSQL (<code>5432</code>) and Redis (<code>6379</code>) listen only on <code>127.0.0.1</code> inside the container and are not exposed on your LAN.</li>
+</ol>
+<h2 id="details">Technical details</h2>
+<ul>
+<li>Docker image: <code>ottermind/nubase:v0.1.4</code> from Docker Hub, pinned by digest for x86_64 and aarch64.</li>
+<li>Runs as non-root UID:GID <code>999:999</code>, with <code>init: true</code>, <code>stop_grace_period: 30s</code>, <code>cap_drop: [ALL]</code>, <code>no-new-privileges:true</code>; no privileged mode, no host network.</li>
+<li>Ports (NAS → container):<ul>
+<li>19998 → 9999 (web interface, http)</li>
+</ul></li>
+<li>Data folders (NAS → container):<ul>
+<li>DockerAppData/nubase/data → /data</li>
+</ul></li>
+<li>No timezone is forced: the app uses the NAS timezone.</li>
+</ul>
+<h2 id="privacy">Privacy policy</h2>
+<p class="muted">Last updated: 2026-12-28. The same text is kept in <a href="https://github.com/v3nel/tos-nubase/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
+<h3>1. Who is responsible</h3>
+<p>The app is self-hosted on your NAS. You are the only controller of its data. The package author (Venel) runs no server for it and receives no data: no telemetry, analytics or crash reports are added.</p>
+<h3>2. What is stored, data flows, and where</h3>
+<ul>
+<li>Platform user accounts, project configurations, encrypted project credentials, SQL snippets, execution history, AI memory records, embeddings, PostgreSQL 15 database files, and Redis state.</li>
+<li>Auto-generated database password and encryption keys stored under data/secrets/ (directory mode 700, files mode 600).</li>
+<li>DockerAppData/nubase/data (mounted at /data): PostgreSQL 15 + pgvector database, Redis state, writable HOME, and generated secrets (mode 600 inside mode 700)</li>
+</ul>
+<p><strong>Data flows:</strong> All API requests, database queries, and Studio sessions stay between your browser/clients and the Nubase container on your NAS. PostgreSQL and Redis communicate solely over loopback (127.0.0.1) inside the container, and all persistent state lives under DockerAppData/nubase/data.</p>
+<h3>3. Retention period</h3>
+<p>Data is kept on your NAS until you delete it in the application or remove the application data folder. Container logs are rotated automatically (3 files of 10 MB). Uninstalling keeps the data folder unless you choose to delete the application data; then it is removed.</p>
+<h3>4. Your rights (access, rectification / correction, portability / export, erasure / deletion)</h3>
+<p>You can exercise every right yourself directly on your NAS:</p>
+<ul>
+<li><strong>Access</strong>: inspect files in the TOS File Manager under <code>DockerAppData/nubase</code> or view records in the app.</li>
+<li><strong>Rectification / Correction</strong>: edit records inside Nubase or edit config files under <code>DockerAppData/nubase</code>.</li>
+<li><strong>Portability / Export</strong>: copy or archive <code>DockerAppData/nubase</code> (or use any built-in export feature of Nubase).</li>
+<li><strong>Erasure / Deletion</strong>: delete records inside Nubase, or uninstall the app in the App Center with "delete application data" enabled (or remove <code>DockerAppData/nubase</code>).</li>
+</ul>
+<p>If other people use your instance, you answer their requests (GDPR articles 15 to 21 where they apply).</p>
+<h3>5. Security measures</h3>
+<ul>
+<li>The containers run as a non-root user (UID:GID 999:999), with init: true, stop_grace_period: 30s, all Linux capabilities dropped (cap_drop: [ALL]), and no-new-privileges:true.</li>
+<li>Shell wrappers terminate with exec so SIGTERM stops PID 1 cleanly with zero zombie processes.</li>
+<li>No privileged mode, no host network, no Docker socket, no sensitive host bind mount, and no reserved TOS system port are used.</li>
+<li>No secrets, tokens, or passwords are hardcoded or set empty in docker-compose.yml; first-start secrets (where generated) use umask 077 with mode 700 directories / mode 600 files and are never logged.</li>
+<li>The image is pulled from Docker Hub and pinned by digest (ottermind/nubase:v0.1.4).</li>
+<li>Runs non-root as postgres (UID:GID 999:999), with internal PostgreSQL and Redis bound to 127.0.0.1 only (reserved port 5432 is not published).</li>
+<li>Generated secrets (postgres_password, pgrst_encryption_master_key, metadata_service_role_key) are created on first start with umask 077 (dir mode 700, files mode 600) and never logged.</li>
+<li>Upstream image caveat: ottermind/nubase:v0.1.4 is the latest available Docker Hub tag (Debian 12.13, Java 17); Trivy reports unpatched upstream CVEs in the base image/JAR/gosu that cannot be fixed solely by packaging.</li>
+<li>Keep the NAS and the app updated, use strong passwords, and do not expose the port to the Internet without an HTTPS reverse proxy.</li>
+</ul>
+<h3>6. Sharing with third parties — APIs, endpoints, and regions</h3>
+<p>The package shares nothing and sends no telemetry. Network connections, third-party APIs, endpoints, and regions used by the application:</p>
+<ul>
+<li>100% local / no third-party APIs contacted by default without explicit user configuration.</li>
+<li>Optional integrations contacted only if you configure keys/endpoints in Nubase: OpenAI (https://api.openai.com, United States), Anthropic (https://api.anthropic.com, United States), Zenmux (https://zenmux.ai/api/vertex-ai), custom OpenAI-compatible LLM endpoints (or local Ollama), Cloudflare Workers API (https://api.cloudflare.com/client/v4, Global/US), S3/R2 object storage, OAuth providers (Google, GitHub, WeChat), and your SMTP server.</li>
+</ul>
+<h3>7. Deletion channel and contact</h3>
+<ul>
+<li>Delete all data: App Center → Nubase → Uninstall → delete application data, or delete DockerAppData/nubase.</li>
+<li>Package or policy questions: <a href="https://github.com/v3nel/tos-nubase/issues">https://github.com/v3nel/tos-nubase/issues</a> (do not post personal data).</li>
+</ul>
+<h2 id="support">Support</h2>
+<ul>
+<li>Package: <a href="https://github.com/v3nel/tos-nubase">https://github.com/v3nel/tos-nubase</a></li>
+<li>Application (upstream): <a href="https://github.com/OtterMind/Nubase">https://github.com/OtterMind/Nubase</a> · issues: <a href="https://github.com/OtterMind/Nubase/issues">https://github.com/OtterMind/Nubase/issues</a></li>
+</ul>
+</body>
+</html>

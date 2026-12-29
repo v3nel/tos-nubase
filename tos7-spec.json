@@ -1,0 +1,127 @@
+{
+  "app_id": "nubase",
+  "name": "Nubase",
+  "image": "ottermind/nubase",
+  "tag": "v0.1.4",
+  "pkg_version": "0.1.4",
+  "upstream_version": "0.1.4",
+  "license": "Apache-2.0",
+  "copyright": "Copyright (c) OtterMind.",
+  "official_url": "https://github.com/OtterMind/Nubase",
+  "icon_text": "NB",
+  "category": [
+    "Development_Tools",
+    "Artificial_Intelligence"
+  ],
+  "uid": 999,
+  "gid": 999,
+  "ui": {
+    "host_port": 19998,
+    "container_port": 9999,
+    "protocol": "http",
+    "path": "/studio/"
+  },
+  "volumes": [
+    {
+      "host_subpath": "data",
+      "container_path": "/data",
+      "note": "PostgreSQL 15 + pgvector database, Redis state, writable HOME, and generated secrets (mode 600 inside mode 700)"
+    }
+  ],
+  "env": {
+    "HOME": "/data/home",
+    "XDG_CONFIG_HOME": "/data/home/.config",
+    "PGDATA": "/data/postgres",
+    "POSTGRES_HOST": "127.0.0.1",
+    "POSTGRES_PORT": "5432",
+    "POSTGRES_DB": "postgrest_metadata",
+    "POSTGRES_USER": "postgres",
+    "REDIS_HOST": "127.0.0.1",
+    "REDIS_PORT": "6379",
+    "NUBASE_CACHE_TYPE": "caffeine",
+    "SERVER_PORT": "9999",
+    "NUBASE_PLATFORM_EMAIL_VERIFICATION_ENABLED": "false",
+    "JAVA_OPTS": "-Xmx1024m -Dlogging.level.org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration=OFF"
+  },
+  "init_script": "mkdir -p /data/home/.config /data/logs /data/postgres /data/pg_run /data/redis /data/secrets\nchmod 700 /data/postgres /data/pg_run /data/secrets\nif [ ! -s /data/secrets/postgres_password ]; then\n  umask 077\n  openssl rand -hex 24 > /data/secrets/postgres_password.tmp\n  chmod 600 /data/secrets/postgres_password.tmp\n  mv /data/secrets/postgres_password.tmp /data/secrets/postgres_password\nfi\nif [ ! -s /data/secrets/pgrst_encryption_master_key ]; then\n  umask 077\n  openssl rand -base64 32 > /data/secrets/pgrst_encryption_master_key.tmp\n  chmod 600 /data/secrets/pgrst_encryption_master_key.tmp\n  mv /data/secrets/pgrst_encryption_master_key.tmp /data/secrets/pgrst_encryption_master_key\nfi\nif [ ! -s /data/secrets/metadata_service_role_key ]; then\n  umask 077\n  openssl rand -base64 48 > /data/secrets/metadata_service_role_key.tmp\n  chmod 600 /data/secrets/metadata_service_role_key.tmp\n  mv /data/secrets/metadata_service_role_key.tmp /data/secrets/metadata_service_role_key\nfi\nchmod 600 /data/secrets/postgres_password /data/secrets/pgrst_encryption_master_key /data/secrets/metadata_service_role_key\nPOSTGRES_PASSWORD=$(tr -d '\\n' < /data/secrets/postgres_password)\nMETADATA_DB_PASSWORD=\"$POSTGRES_PASSWORD\"\nPGRST_ENCRYPTION_MASTER_KEY_FILE=\"/data/secrets/pgrst_encryption_master_key\"\nPGRST_ENCRYPTION_MASTER_KEY=$(tr -d '\\n' < \"$PGRST_ENCRYPTION_MASTER_KEY_FILE\")\nMETADATA_SERVICE_ROLE_KEY=$(tr -d '\\n' < /data/secrets/metadata_service_role_key)\nexport POSTGRES_PASSWORD METADATA_DB_PASSWORD PGRST_ENCRYPTION_MASTER_KEY_FILE PGRST_ENCRYPTION_MASTER_KEY METADATA_SERVICE_ROLE_KEY\nif [ ! -s /data/postgres/PG_VERSION ]; then\n  umask 077\n  printf '%s\\n' \"$POSTGRES_PASSWORD\" > /data/secrets/.pgpw\n  chmod 600 /data/secrets/.pgpw\n  /usr/lib/postgresql/15/bin/initdb -D /data/postgres --username=\"$POSTGRES_USER\" --pwfile=/data/secrets/.pgpw --auth-host=scram-sha-256 --auth-local=trust\n  rm -f /data/secrets/.pgpw\n  printf '\\nlisten_addresses = '\\''127.0.0.1'\\''\\nport = 5432\\nunix_socket_directories = '\\''/data/pg_run'\\''\\n' >> /data/postgres/postgresql.conf\n  printf '\\nhost all all 127.0.0.1/32 scram-sha-256\\nhost all all ::1/128 scram-sha-256\\n' >> /data/postgres/pg_hba.conf\nfi\nrm -f /data/postgres/postmaster.pid\n/usr/lib/postgresql/15/bin/pg_ctl -D /data/postgres -l /data/postgres/postgres.log -w start\nif ! PGHOST=/data/pg_run psql -p 5432 -U \"$POSTGRES_USER\" -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname = '$POSTGRES_DB'\" | grep -q 1; then\n  PGHOST=/data/pg_run createdb -p 5432 -U \"$POSTGRES_USER\" \"$POSTGRES_DB\"\nfi\nPGHOST=/data/pg_run psql -v ON_ERROR_STOP=1 -p 5432 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -c \"CREATE EXTENSION IF NOT EXISTS vector;\"\nredis-server --bind 127.0.0.1 --port 6379 --dir /data/redis --daemonize yes\nexport METADATA_DB_URL=\"jdbc:postgresql://127.0.0.1:5432/${POSTGRES_DB}?allowMultiQueries=true\"\nexport METADATA_DB_USER=\"$POSTGRES_USER\"\ncd /data\nexec java ${JAVA_OPTS:-} -jar /opt/nubase/backend/app.jar\n",
+  "healthcheck": "image",
+  "limits": {
+    "cpus": "2.0",
+    "memory": "2048M"
+  },
+  "compose_notes": [
+    "ottermind/nubase:v0.1.4 uses the all-in-one image (PostgreSQL 15 + pgvector + Redis + Java 17 backend + embedded Studio UI).",
+    "Runs non-root as postgres (UID:GID 999:999), the dedicated DB user present in the image; appuser (1001) only exists in the backend-only Dockerfile.",
+    "PostgreSQL (5432) and Redis (6379) bind strictly to 127.0.0.1 inside the container and are not published to the NAS host.",
+    "First start generates postgres_password, pgrst_encryption_master_key, and metadata_service_role_key into /data/secrets (dir mode 700, files mode 600); they are never printed to logs."
+  ],
+  "summary": {
+    "en-us": "Nubase is an open-source, self-hosted AI-native backend platform bundling PostgreSQL 15 with pgvector, Redis, a REST/Auth/Storage/Functions API, durable AI memory, MCP server tools, and the Studio web dashboard in one container.",
+    "fr-fr": "Nubase est une plateforme backend open source auto-hébergée conçue pour l'IA, réunissant PostgreSQL 15 avec pgvector, Redis, une API REST/Auth/Storage/Functions, une mémoire IA persistante, des outils MCP et le tableau de bord Studio dans un seul conteneur.",
+    "zh-cn": "Nubase 是开源的自托管 AI 原生后端平台，在单个容器中集成 PostgreSQL 15（含 pgvector）、Redis、REST/Auth/Storage/Functions API、持久化 AI 记忆、MCP 工具和 Studio 网页控制台。",
+    "zh-hk": "Nubase 是開源的自行託管 AI 原生後端平台，在單一容器中整合 PostgreSQL 15（含 pgvector）、Redis、REST/Auth/Storage/Functions API、持久化 AI 記憶、MCP 工具與 Studio 網頁主控台。"
+  },
+  "important": {
+    "en-us": "Open http://<NAS-IP>:19998/studio/ to create a Studio account and provision projects. Email verification is disabled by default (NUBASE_PLATFORM_EMAIL_VERIFICATION_ENABLED=false) because no SMTP server is bundled. PostgreSQL (5432) and Redis (6379) stay internal to the container on 127.0.0.1. Back up DockerAppData/nubase/data including data/secrets/ to preserve encrypted project credentials."
+  },
+  "features_en": [
+    "All-in-one self-hosted backend: PostgreSQL 15 with pgvector, Redis, Java 17 API, and Studio web UI on port 19998",
+    "Isolated per-project databases with PostgREST-compatible /rest/v1 API and Row Level Security",
+    "Built-in Auth (signup, login, MFA/TOTP, JWTs), Storage configuration, Assets, Functions, Cron, and AI Memory APIs",
+    "MCP server endpoint (/mcp) for AI coding agents",
+    "PostgreSQL and Redis bound strictly to 127.0.0.1 inside the container (port 5432 not exposed on the host)"
+  ],
+  "usage_en": [
+    "Wait for PostgreSQL, Redis, and the Nubase backend to initialize on first start (usually 30–90 seconds), then open <code>http://&lt;NAS-IP&gt;:19998/studio/</code>.",
+    "Create your Studio account directly (email verification is disabled by default because no SMTP server is included), then create a project and click <strong>Provision</strong> to initialize its database.",
+    "Back up the entire <code>DockerAppData/nubase/data</code> directory, especially <code>data/secrets/</code>, so generated encryption keys and database credentials remain intact.",
+    "PostgreSQL (<code>5432</code>) and Redis (<code>6379</code>) listen only on <code>127.0.0.1</code> inside the container and are not exposed on your LAN."
+  ],
+  "privacy": {
+    "stored": [
+      "Platform user accounts, project configurations, encrypted project credentials, SQL snippets, execution history, AI memory records, embeddings, PostgreSQL 15 database files, and Redis state.",
+      "Auto-generated database password and encryption keys stored under data/secrets/ (directory mode 700, files mode 600)."
+    ],
+    "flows": "All API requests, database queries, and Studio sessions stay between your browser/clients and the Nubase container on your NAS. PostgreSQL and Redis communicate solely over loopback (127.0.0.1) inside the container, and all persistent state lives under DockerAppData/nubase/data.",
+    "network": [
+      "100% local / no third-party APIs contacted by default without explicit user configuration.",
+      "Optional integrations contacted only if you configure keys/endpoints in Nubase: OpenAI (https://api.openai.com, United States), Anthropic (https://api.anthropic.com, United States), Zenmux (https://zenmux.ai/api/vertex-ai), custom OpenAI-compatible LLM endpoints (or local Ollama), Cloudflare Workers API (https://api.cloudflare.com/client/v4, Global/US), S3/R2 object storage, OAuth providers (Google, GitHub, WeChat), and your SMTP server."
+    ],
+    "security": [
+      "Runs non-root as postgres (UID:GID 999:999), with internal PostgreSQL and Redis bound to 127.0.0.1 only (reserved port 5432 is not published).",
+      "Generated secrets (postgres_password, pgrst_encryption_master_key, metadata_service_role_key) are created on first start with umask 077 (dir mode 700, files mode 600) and never logged.",
+      "Upstream image caveat: ottermind/nubase:v0.1.4 is the latest available Docker Hub tag (Debian 12.13, Java 17); Trivy reports unpatched upstream CVEs in the base image/JAR/gosu that cannot be fixed solely by packaging."
+    ]
+  },
+  "smoke": {
+    "path": "/studio/",
+    "status": [
+      200,
+      302
+    ],
+    "timeout_s": 240,
+    "persist_ignore_re": "^data/(postgres/(pg_|base/|global/|postmaster\\.|postgres\\.log)|pg_run/|redis/)",
+    "checks": [
+      {
+        "path": "/studio/",
+        "status": [
+          200,
+          302
+        ]
+      }
+    ],
+    "after_checks": [
+      {
+        "path": "/studio/",
+        "status": [
+          200,
+          302
+        ]
+      }
+    ]
+  },
+  "publisher": "Venel",
+  "github_owner": "v3nel",
+  "support_url": "https://github.com/OtterMind/Nubase/issues",
+  "extra_ports": []
+}

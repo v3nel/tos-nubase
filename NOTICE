@@ -1,0 +1,9 @@
+This repository packages Nubase for TerraMaster TOS 7.
+
+Nubase: https://github.com/OtterMind/Nubase
+License of Nubase: Apache-2.0. Copyright (c) OtterMind.
+The package does not modify or redistribute the application: it references the
+upstream Docker Hub image ottermind/nubase:v0.1.4, pinned by digest.
+
+The packaging files in this repository (compose files, metadata, scripts,
+documentation) are MIT-licensed, see LICENSE.
